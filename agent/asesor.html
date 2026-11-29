@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>{{AGENTE}} Redactor · {{NEGOCIO}}</title>
+<style>
+  /* Paleta estilo Apple: grises neutros + un color de acento (cámbialo en --accent) */
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #d2d2d7;
+    --field: #f5f5f7;
+    --primary: #1d1d1f;
+    --primary-text: #ffffff;
+    --accent: #2563eb;
+    --warn-bg: #fff4e5;
+    --warn-text: #8a4b00;
+    --ok: #248a3d;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 24px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --text: #f5f5f7;
+      --muted: #98989d;
+      --line: #38383a;
+      --field: #2c2c2e;
+      --primary: #f5f5f7;
+      --primary-text: #1d1d1f;
+      --warn-bg: #3a2a12;
+      --warn-text: #ffcc80;
+      --ok: #30d158;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.022em;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  [hidden] { display: none !important; }
+
+  /* Encabezado */
+  header { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 4px 24px; }
+  h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+  h1 span { color: var(--accent); }
+  .who { font-size: 15px; color: var(--muted); }
+  .link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; padding: 0 0 0 8px; }
+
+  /* Tarjetas */
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); margin: 0 0 10px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 2px 0; }
+
+  input, textarea {
+    width: 100%; border: 1px solid transparent; background: var(--field); color: var(--text);
+    border-radius: 12px; padding: 12px 14px; font: inherit; outline: none; transition: border-color .15s, background .15s;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); background: var(--card); }
+  textarea { resize: vertical; min-height: 110px; }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+
+  /* Capturas */
+  .shots { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .shot { position: relative; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: var(--field); }
+  .shot img { width: 100%; height: 100%; object-fit: cover; }
+  .shot button {
+    position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%;
+    border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; line-height: 22px; cursor: pointer; padding: 0;
+  }
+  .add-shot {
+    width: 76px; height: 76px; border-radius: 12px; border: 1.5px dashed var(--line); background: transparent;
+    color: var(--muted); font-size: 28px; font-weight: 300; cursor: pointer;
+  }
+  .add-shot:hover { border-color: var(--accent); color: var(--accent); }
+  .divider { height: 1px; background: var(--line); margin: 18px 0; opacity: .6; }
+
+  /* Botones */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 0; border-radius: 980px; padding: 14px 22px; font: inherit; font-weight: 600; cursor: pointer;
+    transition: transform .08s, opacity .15s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-primary { background: var(--primary); color: var(--primary-text); width: 100%; }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-soft { background: var(--field); color: var(--text); font-weight: 500; padding: 9px 16px; font-size: 15px; }
+  .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Resultado */
+  .result-text {
+    white-space: pre-wrap; word-wrap: break-word; outline: none; font-size: 16px; line-height: 1.5;
+    background: var(--field); border-radius: 14px; padding: 14px 16px; min-height: 60px;
+  }
+  .result-text:focus { box-shadow: 0 0 0 1.5px var(--accent) inset; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .pill { font-size: 14px; border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
+  .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
+  .pill-info { background: var(--field); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .status { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .status.ok { color: var(--ok); }
+  .error { color: #ff3b30; font-size: 14px; margin-top: 10px; }
+  .copied { color: var(--ok); font-size: 15px; font-weight: 500; }
+
+  /* Login */
+  .login { max-width: 360px; margin: 12vh auto 0; text-align: center; }
+  .login h1 { margin-bottom: 6px; }
+  .login p { color: var(--muted); margin: 0 0 28px; }
+  .login input { margin-bottom: 10px; text-align: center; background: var(--card); border-color: var(--line); }
+  .login .btn { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ── Login ── -->
+  <section id="vista-login" class="login" hidden>
+    <h1>{{AGENTE}} <span>Redactor</span></h1>
+    <p>Escribe como {{AGENTE}}, en segundos.</p>
+    <form id="form-login" autocomplete="on">
+      <input id="usuario" name="username" placeholder="Nombre" autocomplete="username" required>
+      <input id="clave" name="password" type="password" placeholder="Clave" autocomplete="current-password" required>
+      <button class="btn btn-primary" type="submit" id="btn-login">Entrar</button>
+      <div class="error" id="error-login"></div>
+    </form>
+  </section>
+
+  <!-- ── Redactor ── -->
+  <section id="vista-app" hidden>
+    <header>
+      <h1>{{AGENTE}} <span>Redactor</span></h1>
+      <div class="who"><span id="nombre-asesor"></span><button class="link" id="btn-salir">Salir</button></div>
+    </header>
+
+    <div class="card">
+      <p class="label">Cliente</p>
+      <input id="telefono" type="tel" inputmode="tel" placeholder="Número · 999 888 777" autocomplete="off">
+      <p class="hint">Trae la conversación guardada por el agente.</p>
+      <div class="divider"></div>
+      <p class="label">Capturas del chat</p>
+      <div class="shots" id="shots">
+        <button class="add-shot" id="btn-add" type="button" aria-label="Agregar captura">+</button>
+      </div>
+      <input id="file" type="file" accept="image/*" multiple hidden>
+      <p class="hint">Opcional. Hasta 4. También puedes pegar (Ctrl/⌘ + V).</p>
+    </div>
+
+    <div class="card">
+      <p class="label">¿Qué quieres decirle?</p>
+      <textarea id="intencion" placeholder="Ej: dile que su pedido sale el lunes, cuánto cuesta el envío a su zona y ofrécele el producto del mes"></textarea>
+      <p class="hint">Enter para redactar · Shift + Enter para nueva línea</p>
+    </div>
+
+    <button class="btn btn-primary" id="btn-redactar">Redactar</button>
+    <div class="error" id="error-app"></div>
+
+    <div class="card" id="resultado" hidden style="margin-top:16px">
+      <p class="status" id="estado-conv"></p>
+      <div class="result-text" id="texto" contenteditable="true" spellcheck="false"></div>
+      <div id="alertas"></div>
+      <div id="foto"></div>
+      <div class="row">
+        <button class="btn btn-accent" id="btn-copiar">Copiar</button>
+        <span class="copied" id="copiado" hidden>Copiado ✓</span>
+      </div>
+      <div class="chips" id="chips">
+        <button class="btn btn-soft" data-ajuste="corto">Más corto</button>
+        <button class="btn btn-soft" data-ajuste="calido">Más cálido</button>
+        <button class="btn btn-soft" data-ajuste="vendedor">Más vendedor</button>
+        <button class="btn btn-soft" data-ajuste="sin_emojis">Sin emojis</button>
+        <button class="btn btn-soft" data-ajuste="otra">Otra versión</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ── Sesión (token firmado por el servidor) ──
+const $ = (id) => document.getElementById(id);
+// Abierta como archivo suelto no hay servidor detrás → avisar en vez de "Failed to fetch"
+const SIN_SERVIDOR = location.protocol === "file:" || location.protocol === "data:";
+const MSG_RED = "No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.";
+let sesion = null;
+try { sesion = JSON.parse(localStorage.getItem("asesor_sesion") || "null"); } catch (e) {}
+
+function mostrar() {
+  $("vista-login").hidden = !!sesion;
+  $("vista-app").hidden = !sesion;
+  if (sesion) $("nombre-asesor").textContent = sesion.nombre;
+}
+function guardarSesion(s) {
+  sesion = s;
+  try { s ? localStorage.setItem("asesor_sesion", JSON.stringify(s)) : localStorage.removeItem("asesor_sesion"); } catch (e) {}
+  mostrar();
+}
+mostrar();
+if (SIN_SERVIDOR) {
+  $("error-login").textContent = "Esta página se abrió como archivo. Ábrela desde su dirección web (…/asesor).";
+  $("btn-login").disabled = true;
+}
+
+$("form-login").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("error-login").textContent = "";
+  $("btn-login").disabled = true;
+  try {
+    const r = await fetch("/asesor/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usuario: $("usuario").value, clave: $("clave").value }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || "No se pudo entrar");
+    $("clave").value = "";
+    guardarSesion(d);
+  } catch (e) { $("error-login").textContent = e instanceof TypeError ? MSG_RED : e.message; }
+  $("btn-login").disabled = false;
+});
+$("btn-salir").addEventListener("click", () => guardarSesion(null));
+
+// ── Capturas: se reducen a 1600px en el navegador (sube más rápido y gasta menos) ──
+let capturas = []; // [{blob, url}]
+async function reducir(file) {
+  const img = await createImageBitmap(file);
+  const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+}
+async function agregar(files) {
+  for (const f of files) {
+    if (!f.type.startsWith("image/") || capturas.length >= 4) continue;
+    try {
+      const blob = await reducir(f);
+      capturas.push({ blob, url: URL.createObjectURL(blob) });
+    } catch (e) { $("error-app").textContent = "No se pudo leer una imagen."; }
+  }
+  pintarCapturas();
+}
+function pintarCapturas() {
+  const cont = $("shots");
+  cont.querySelectorAll(".shot").forEach((n) => n.remove());
+  capturas.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "shot";
+    d.innerHTML = `<img alt=""><button type="button" aria-label="Quitar">×</button>`;
+    d.querySelector("img").src = c.url;
+    d.querySelector("button").onclick = () => { URL.revokeObjectURL(c.url); capturas.splice(i, 1); pintarCapturas(); };
+    cont.insertBefore(d, $("btn-add"));
+  });
+  $("btn-add").hidden = capturas.length >= 4;
+}
+$("btn-add").onclick = () => $("file").click();
+$("file").onchange = (e) => { agregar([...e.target.files]); e.target.value = ""; };
+document.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); agregar(files); }
+});
+
+// ── Redactar ──
+let ultimaIntencion = "";
+async function redactar(ajuste = "") {
+  const intencion = ajuste ? ultimaIntencion : $("intencion").value.trim();
+  if (!intencion) { $("error-app").textContent = "Escribe qué quieres decirle al cliente."; return; }
+  $("error-app").textContent = "";
+  const fd = new FormData();
+  fd.append("intencion", intencion);
+  fd.append("telefono", $("telefono").value);
+  if (ajuste) { fd.append("ajuste", ajuste); fd.append("borrador_anterior", $("texto").innerText); }
+  capturas.forEach((c, i) => fd.append("imagenes", c.blob, `captura${i + 1}.jpg`));
+
+  const boton = ajuste ? document.querySelector(`[data-ajuste="${ajuste}"]`) : $("btn-redactar");
+  const textoOriginal = boton.innerHTML;
+  document.querySelectorAll("#btn-redactar, #chips .btn").forEach((b) => (b.disabled = true));
+  boton.innerHTML = `<span class="spinner"></span>${ajuste ? "" : "Redactando…"}`;
+  try {
+    const r = await fetch("/asesor/redactar", { method: "POST", headers: { Authorization: `Bearer ${sesion.token}` }, body: fd });
+    if (r.status === 401) { guardarSesion(null); throw new Error("Tu sesión expiró. Vuelve a entrar."); }
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.detail || "No se pudo generar. Intenta de nuevo.");
+    }
+    ultimaIntencion = intencion;
+    await leerStream(r, ajuste);
+  } catch (e) { $("error-app").textContent = e instanceof TypeError ? MSG_RED : e.message; }
+  $("texto").contentEditable = "true";
+  $("btn-copiar").disabled = false;
+  boton.innerHTML = textoOriginal;
+  document.querySelectorAll("#btn-redactar, #chips .btn").forEach((b) => (b.disabled = false));
+}
+
+// ── Streaming: el texto aparece mientras el agente lo escribe (líneas NDJSON) ──
+// Las líneas "ALERTA:" y el tag [IMAGEN:] van al final del texto: se ocultan
+// mientras llegan y el servidor los manda ya separados en el evento "fin".
+function textoVisible(t) {
+  const corte = t.search(/\n?\s*(⚠️?\s*)?ALERTA:|\[IMAGEN:/i);
+  return (corte >= 0 ? t.slice(0, corte) : t).trimEnd();
+}
+async function leerStream(r, ajuste) {
+  const caja = $("resultado");
+  const primeraVez = caja.hidden;
+  caja.hidden = false;
+  $("texto").contentEditable = "false";
+  $("btn-copiar").disabled = true;
+  $("copiado").hidden = true;
+  $("alertas").innerHTML = "";
+  $("foto").innerHTML = "";
+  $("texto").innerText = "";
+  if (primeraVez || !ajuste) caja.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const lector = r.body.getReader();
+  const dec = new TextDecoder();
+  let buffer = "", acumulado = "";
+  while (true) {
+    const { value, done } = await lector.read();
+    if (done) break;
+    buffer += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n")) >= 0) {
+      const linea = buffer.slice(0, i).trim();
+      buffer = buffer.slice(i + 1);
+      if (!linea) continue;
+      const ev = JSON.parse(linea);
+      if (ev.d) { acumulado += ev.d; $("texto").innerText = textoVisible(acumulado); }
+      else if (ev.fin) pintarResultado(ev.fin);
+      else if (ev.error) throw new Error(ev.error);
+    }
+  }
+}
+$("btn-redactar").onclick = () => redactar();
+
+// Enter envía (en el número y en la intención); Shift+Enter hace salto de línea
+["intencion", "telefono"].forEach((id) => $(id).addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    if (!$("btn-redactar").disabled) redactar();
+  }
+}));
+document.querySelectorAll("#chips .btn").forEach((b) => (b.onclick = () => redactar(b.dataset.ajuste)));
+
+function pintarResultado(d) {
+  $("resultado").hidden = false;
+  $("texto").innerText = d.mensaje;
+  $("copiado").hidden = true;
+  const est = $("estado-conv");
+  est.className = "status";
+  if (d.cliente_encontrado > 0) { est.textContent = `Conversación encontrada · ${d.cliente_encontrado} mensajes`; est.classList.add("ok"); }
+  else if (d.cliente_encontrado === 0) est.textContent = "No hay conversación guardada con ese número";
+  else est.textContent = "";
+  $("alertas").innerHTML = "";
+  (d.alertas || []).forEach((a) => {
+    const p = document.createElement("div");
+    p.className = "pill pill-warn";
+    p.textContent = "⚠️ " + a;
+    $("alertas").appendChild(p);
+  });
+  $("foto").innerHTML = "";
+  if (d.foto) {
+    const p = document.createElement("div");
+    p.className = "pill pill-info";
+    p.innerHTML = `<span>📷 Adjunta la foto <b></b></span><button class="btn btn-soft">Descargar</button>`;
+    p.querySelector("b").textContent = d.foto.replace(/_/g, " ");
+    p.querySelector("button").onclick = () => descargarFoto(d.foto);
+    $("foto").appendChild(p);
+  }
+}
+
+async function descargarFoto(clave) {
+  const r = await fetch(`/asesor/foto/${clave}`, { headers: { Authorization: `Bearer ${sesion.token}` } });
+  if (!r.ok) { $("error-app").textContent = "No se encontró la foto."; return; }
+  const blob = await r.blob();
+  const ext = blob.type.includes("png") ? ".png" : ".jpg";
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: clave + ext });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+$("btn-copiar").onclick = async () => {
+  const texto = $("texto").innerText;
+  try { await navigator.clipboard.writeText(texto); }
+  catch (e) {
+    const t = Object.assign(document.createElement("textarea"), { value: texto });
+    document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  $("copiado").hidden = false;
+  setTimeout(() => ($("copiado").hidden = true), 2000);
+};
+</script>
+</body>
+</html>

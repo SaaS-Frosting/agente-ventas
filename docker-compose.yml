@@ -1,0 +1,81 @@
+# docker-compose.yml — Agente de ventas WhatsApp
+#
+# Uso:  docker compose up -d --build
+#
+# Variables que lee este archivo (ponlas en el .env, junto a las del agente):
+#   DOMINIO_AGENTE   dominio público del agente, ej. agente.tudominio.com
+#                    (solo hace falta para la página /asesor; el webhook de
+#                    Evolution entra por la red interna de Docker)
+#   RED_DOCKER       red externa donde ya corren Traefik y Evolution API
+#                    (por defecto: proxy). Créala si no existe:
+#                    docker network create proxy
+#   TRAEFIK_CERTRESOLVER  nombre del certresolver de tu Traefik (por defecto: letsencrypt)
+#
+# Evolution debe llamar al webhook por la red interna:
+#   http://agente-ventas:8000/webhook
+
+services:
+  agente-ventas:
+    build: .
+    restart: always
+    # Sin puerto publicado: Traefik enruta el tráfico por la red de Docker
+    expose:
+      - "8000"
+    # ── Sin Traefik: comenta "expose" y "labels" y descomenta esto.
+    # Por defecto el puerto se publica SOLO en el propio servidor (127.0.0.1):
+    # Evolution debe correr en la misma máquina o en la misma red de Docker.
+    # OJO: WEBHOOK_SOLO_RED_INTERNA NO protege este caso. Solo rechaza peticiones
+    # que traen cabeceras X-Forwarded-* (las que agrega Traefik); una petición
+    # directa al puerto no las trae y pasaría.
+    # Si de verdad necesitas exponerlo a internet ("8000:8000", o sea 0.0.0.0),
+    # es OBLIGATORIO definir WEBHOOK_TOKEN en el .env (y configurar en Evolution
+    # la URL http://IP:8000/webhook?token=EL_TOKEN) y limitar el puerto con el
+    # firewall (ej. ufw) a la IP de Evolution.
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./knowledge:/app/knowledge   # fotos de producto ([IMAGEN:clave])
+      - ./config:/app/config         # prompts.yaml y business.yaml (editables sin rebuild)
+      - ./data:/app/data             # base SQLite con la memoria de los chats: NO BORRAR
+    networks:
+      - red_proxy
+    # Rotación de logs: sin esto el log del contenedor crece sin límite y puede
+    # llenar el disco del servidor (máx. 5 archivos de 10 MB = 50 MB).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # Docker marca el contenedor como "unhealthy" si / deja de responder
+    # (usa Python porque la imagen slim no trae curl ni wget).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels:
+      # Publicar este servicio en Traefik
+      - traefik.enable=true
+      - traefik.docker.network=${RED_DOCKER:-proxy}
+      - traefik.http.routers.agente-ventas.rule=Host(`${DOMINIO_AGENTE:?Define DOMINIO_AGENTE en el .env}`)
+      - traefik.http.routers.agente-ventas.tls=true
+      - traefik.http.routers.agente-ventas.entrypoints=web,websecure
+      - traefik.http.routers.agente-ventas.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      # Puerto interno del contenedor
+      - traefik.http.services.agente-ventas.loadbalancer.server.port=8000
+      # Headers de seguridad (la redirección HTTP→HTTPS se configura en el
+      # entrypoint "web" de Traefik; SSLRedirect ya no existe en Traefik v3)
+      - traefik.http.middlewares.agente-ventas.headers.STSSeconds=315360000
+      - traefik.http.middlewares.agente-ventas.headers.browserXSSFilter=true
+      - traefik.http.middlewares.agente-ventas.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.agente-ventas.headers.forceSTSHeader=true
+      - traefik.http.routers.agente-ventas.middlewares=agente-ventas@docker
+
+# Red existente donde están Traefik y Evolution API
+networks:
+  red_proxy:
+    name: ${RED_DOCKER:-proxy}
+    external: true

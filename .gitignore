@@ -1,0 +1,43 @@
+# Secretos — NUNCA subir a GitHub
+.env
+
+# Base de datos local (memoria de chats)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+.pytest_cache/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Knowledge (archivos privados del negocio)
+knowledge/*
+!knowledge/.gitkeep
+!knowledge/README.md
+!knowledge/catalogo.jpg
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+
+
+# Reportes con datos de clientes — NUNCA subir
+reportes/
+backups/*.csv

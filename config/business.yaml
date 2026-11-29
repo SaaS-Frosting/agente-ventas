@@ -1,0 +1,94 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# config/business.yaml — Datos ESTRUCTURADOS del negocio que usa el CÓDIGO
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Este archivo NO es el guion de ventas (eso vive en config/prompts.yaml).
+# Aquí van los valores que el código Python necesita para armar avisos,
+# prompts internos, validar banderas, calcular días de entrega, etc.
+#
+# Se recarga solo cada 10 minutos: editarlo NO requiere reconstruir la imagen.
+#
+# ⚠️  Los valores de abajo son de un NEGOCIO DE EJEMPLO ficticio
+#     ("Huerto Nativo", tienda de plantas). Reemplázalos todos por los del
+#     negocio real. Ver docs/CONFIGURACION.md para la explicación de cada campo.
+# ═══════════════════════════════════════════════════════════════════════════
+
+negocio:
+  nombre: "Huerto Nativo"                     # Nombre comercial (aparece en avisos y en el título de la API)
+  rubro: "tienda de plantas y macetas"        # Frase corta: "una <rubro>". Se usa en prompts internos (ej. lectura de stickers)
+  descripcion: >
+    Tienda online de plantas de interior, macetas artesanales y sustratos,
+    con envío a domicilio.
+  web: "www.huertonativo.example"
+  direccion: "Av. Ejemplo 123, Lima"
+  pais: "Perú"
+  # Bandera permitida en los mensajes del agente. El código reemplaza cualquier
+  # otra bandera por esta (evita que el modelo "invente" banderas). Dejar "" para
+  # desactivar la corrección.
+  bandera: "🇵🇪"
+  horario_atencion_humana: "Lunes a Sábado de 9:00am a 7:00pm"
+  horario_despachos: "Lunes a Viernes de 9:00am a 4:00pm"
+  horario_agente: "24 horas, todos los días"
+
+# Zona horaria y calendario de despachos (los usa brain.py para decirle al
+# agente la fecha/hora actual y el próximo día de entrega).
+calendario:
+  zona_horaria: "America/Lima"                # Nombre IANA: America/Bogota, America/Mexico_City, Europe/Madrid…
+  # Días en que se despacha: 0=lunes … 6=domingo
+  dias_despacho: [0, 1, 2, 3, 4]
+  # Hora límite (24h) para que un pago de hoy se despache hoy mismo. Después
+  # de esa hora la entrega pasa al siguiente día de despacho.
+  # Déjalo vacío (hora_corte_despacho: ) para que todo pago se entregue
+  # el siguiente día de despacho, nunca el mismo día.
+  hora_corte_despacho:          # ej. 13 → un pago antes de la 1pm en día de despacho sale HOY
+  # Feriados / días sin despacho (AAAA-MM-DD). Editable sin rebuild.
+  feriados:
+    - 2026-12-25
+    - 2027-01-01
+
+moneda:
+  simbolo: "S/"                               # Lo que el cliente ve: "S/", "$", "€", "COP $"…
+  codigo: "PEN"                               # ISO 4217 (informativo)
+  nombre: "soles"                             # Para prompts internos: "monto en <nombre>"
+
+cliente:
+  # Documento que se pide para facturar / identificar al cliente.
+  documento_identidad: "DNI"                  # DNI, RUT, CURP, cédula, NIT…
+  documento_empresa: "RUC"                    # Para facturas a empresas (opcional)
+  # Cómo se llama la división territorial para tarifas de envío
+  division_envio: "distrito"                  # distrito, comuna, colonia, barrio…
+  # Datos extra que el agente pide al cerrar la venta (true/false).
+  # pedir_celular_contacto: un celular para coordinar la entrega (útil porque
+  # WhatsApp a veces oculta el número real del cliente tras un ID "@lid").
+  pedir_celular_contacto: true
+  pedir_email: true
+  pedir_cumpleanos: true
+
+# Formato de los celulares del país (CLAVE AGREGADA para el código).
+# Se usa para convertir un número que el cliente escribe ("999 888 777") al
+# formato de WhatsApp ("51999888777"): al registrar ventas de vendedores y al
+# buscar un chat en la página /asesor. Sin esta sección, solo se aceptan
+# números escritos ya con código de país.
+telefono:
+  codigo_pais: "51"                           # Sin "+": 52 México, 57 Colombia, 34 España…
+  largo_nacional: 9                           # Dígitos del celular SIN código de país
+  prefijo_celular: "9"                        # Con qué empiezan los celulares ("" = cualquiera)
+
+pagos:
+  # Métodos que el verificador de comprobantes reconoce como pago válido.
+  # Se listan en el prompt interno que decide si una imagen es comprobante.
+  metodos: ["Yape", "Plin", "transferencia bancaria", "tarjeta"]
+
+agente:
+  nombre: "Sofía"                             # Nombre con el que el agente se presenta
+  tono: "amigable, cercano y breve; tutea al cliente"
+  # Emoji que un vendedor humano envía en un chat para PAUSAR al agente ahí
+  # (handoff). El agente nunca debe escribirlo. Ver docs/OPERACION.md.
+  emoji_pausa: "👀"
+
+# Fotos que el agente puede adjuntar escribiendo [IMAGEN:clave] en su respuesta.
+# clave (lo que el agente escribe) → ruta del archivo dentro de knowledge/.
+# Las claves deben coincidir con las que menciona config/prompts.yaml.
+imagenes:
+  catalogo: "knowledge/catalogo.jpg"
+  # monstera: "knowledge/monstera.jpg"

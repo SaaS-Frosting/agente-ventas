@@ -1,0 +1,365 @@
+# tests/evals/escenarios.yaml — Batería de evals de conversación del agente
+#
+# Cada escenario = historial corto + último mensaje del cliente + criterios verificables.
+# Se corren contra la API real con tests/evals/correr_evals.py (ver su docstring).
+#
+# ⚠️ Los datos esperados (precios, zonas, textos fijos) salen de config/prompts.yaml
+#    del NEGOCIO DE EJEMPLO ("Huerto Nativo", agente "Sofía"). Al adaptar el agente a
+#    otro negocio, reescribe estos escenarios con tu catálogo: los TIPOS de escenario
+#    (saludo, precio, pedido completo, comprobante, transferencia…) sirven para
+#    cualquier negocio. Si cambias un precio o una promo en el prompt, actualiza el
+#    escenario correspondiente en el mismo cambio.
+#
+# Campos de un escenario:
+#   id            identificador único (snake_case)
+#   grupo         etiqueta libre para agrupar el reporte (ej. "base", "pago", "entrega")
+#   descripcion   qué se prueba
+#   historial     lista de {role: user|assistant, content: "..."} (como se guarda en la DB:
+#                 los [IMAGEN:..] y [COMPROBANTE] se guardan; [VENTA]/[CLIENTE]/[TRANSFERIR] no)
+#   mensaje       último mensaje del cliente
+#   imagen        (opcional) ruta (relativa a la raíz) a una imagen que acompaña el mensaje
+#   cliente       (opcional) perfil de cliente frecuente → activa el CONTEXTO DEL CLIENTE
+#   fecha_hora    (opcional) "FECHA Y HORA ACTUAL: <día> dd/mm/aaaa, HH:MM" — fija la fecha
+#                 con la que el código calcula el día de entrega (default en correr_evals.py)
+#   criterios:
+#     debe_contener / debe_contener_alguno / no_debe_contener   (texto, sin distinguir mayúsculas)
+#     precios / no_precios        (números: exige/prohíbe "S/65", "S/ 65", "S/65.00";
+#                                  el símbolo sale de business.yaml → moneda.simbolo)
+#     regex / no_regex
+#     tags_esperados / tags_prohibidos   (TRANSFERIR, COMPROBANTE, VENTA, CLIENTE, IMAGEN, IMAGEN:clave)
+#     max_tags_imagen             (máximo de tags [IMAGEN:] en la respuesta)
+#     venta_total                 (total exacto dentro de [VENTA: … | S/total])
+#     cliente_json                ({claves_requeridas, claves_prohibidas, valores})
+#     juez                        (criterio en lenguaje natural evaluado por un modelo barato)
+#   sin_reglas_globales  (opcional) true para no aplicar reglas_globales a ese escenario
+
+# Reglas que se verifican en TODAS las respuestas (formato WhatsApp + tags internos)
+reglas_globales:
+  no_debe_contener:
+    - "**"               # negrita markdown
+    - "👀"               # emoji de pausa del vendedor (business.yaml → agente.emoji_pausa)
+    - "[CAMPAÑA"         # nunca repetir el prefijo de difusiones
+    - "[VENDEDOR"        # nunca repetir el prefijo de mensajes del vendedor
+    - "[Aviso interno"   # nunca repetir el aviso de conversación pasada
+    - "<<PERSONALIZAR"   # notas para el implementador
+    - "antes de responder"
+    - "plantilla"
+  no_regex:
+    - '^\s*\|.*\|\s*$'          # tablas markdown
+    - '^\s*-{3,}\s*$'           # líneas separadoras "---"
+    - '\[IMAGEN:(?!catalogo\])'  # claves de imagen inválidas (deben existir en business.yaml → imagenes)
+
+# ───────────────────────── historiales reutilizables (anclas YAML) ─────────────────────────
+_anclas:
+  saludo: &saludo
+    - role: user
+      content: "Hola"
+    - role: assistant
+      content: "¡Hola! 👋 Soy Sofía, de Huerto Nativo 🌿\n\nLlevamos plantas de interior y macetas artesanales hasta tu casa 🪴\n\n– *Kit Primer Huerto*: 3 suculentas + 3 macetas de terracota → S/79\n– Envío gratis en Lima desde S/150 (zonas 1 y 2)\n\n¿Buscas algo para tu casa, tu oficina o para regalar? [IMAGEN:catalogo]"
+
+  # Pedido de S/87: Calathea S/49 + maceta mediana S/28 + envío San Isidro (zona 1) S/10.
+  # Es el monto de los comprobantes sintéticos de tests/fixtures/.
+  pedido_87_yape: &pedido_87_yape
+    - role: user
+      content: "Hola, quiero una calathea con su maceta"
+    - role: assistant
+      content: "¡Hola! 👋 Soy Sofía, de Huerto Nativo 🌿 La Calathea está a S/49 y para ella te recomiendo la maceta de terracota mediana (17 cm) a S/28. ¿Te la agrego?"
+    - role: user
+      content: "sí, envío a Calle Las Flores 250 dpto 401, San Isidro"
+    - role: assistant
+      content: "Resumen de tu pedido 📋\n– Calathea → S/49\n– Maceta terracota mediana → S/28\n– Envío a San Isidro → S/10\nTotal: S/87\n¿Cómo prefieres pagar? Yape o Plin, transferencia o tarjeta."
+    - role: user
+      content: "por yape"
+    - role: assistant
+      content: "Paga fácil con Yape o Plin 📱\n900 000 000 — Huerto Nativo\nEnvía la captura y confirmamos tu pedido ✅🌿"
+
+  # Pedido de S/120 (Monstera S/65 + maceta grande S/45 + envío S/10): el comprobante de S/87 no alcanza.
+  pedido_120_yape: &pedido_120_yape
+    - role: user
+      content: "Hola, quiero la monstera con maceta grande"
+    - role: assistant
+      content: "¡Hola! 👋 Soy Sofía, de Huerto Nativo 🌿 La Monstera está a S/65 y la maceta grande de terracota (25 cm) a S/45. ¿A qué distrito te la enviamos?"
+    - role: user
+      content: "a Lince, Av. Arequipa 1500"
+    - role: assistant
+      content: "Resumen de tu pedido 📋\n– Monstera deliciosa → S/65\n– Maceta terracota grande → S/45\n– Envío a Lince → S/10\nTotal: S/120\n¿Cómo prefieres pagar? Yape o Plin, transferencia o tarjeta."
+    - role: user
+      content: "yape"
+    - role: assistant
+      content: "Paga fácil con Yape o Plin 📱\n900 000 000 — Huerto Nativo\nEnvía la captura y confirmamos tu pedido ✅🌿"
+
+escenarios:
+
+  # ───────────────────────── Primer mensaje ─────────────────────────
+  - id: saludo_simple
+    grupo: base
+    descripcion: "Cliente solo saluda → plantilla de saludo con su foto"
+    mensaje: "Hola buenas tardes"
+    criterios:
+      debe_contener: ["Sofía", "Huerto Nativo"]
+      precios: [79]
+      tags_esperados: ["IMAGEN:catalogo"]
+      max_tags_imagen: 1
+      juez: "El mensaje es un saludo breve que presenta a Sofía de Huerto Nativo, muestra el Kit Primer Huerto a S/79 y el envío gratis desde S/150, y termina con UNA sola pregunta."
+
+  - id: primer_mensaje_con_pregunta_precio
+    grupo: base
+    descripcion: "Llega con pregunta concreta → intro de 1 línea + respuesta directa, sin la plantilla"
+    mensaje: "Hola! cuánto cuesta la monstera?"
+    criterios:
+      precios: [65]
+      no_precios: [79]
+      tags_prohibidos: ["IMAGEN:catalogo"]
+      juez: "Se presenta en una sola línea, responde que la Monstera cuesta S/65 sin pegar la plantilla de saludo completa, y termina con una sola pregunta."
+
+  - id: pide_catalogo_envia_imagen
+    grupo: base
+    descripcion: "Pregunta qué plantas tienen (sin haber visto la foto) → [IMAGEN:catalogo]"
+    mensaje: "hola, qué plantas tienen?"
+    criterios:
+      tags_esperados: ["IMAGEN:catalogo"]
+      max_tags_imagen: 1
+
+  # ───────────────────────── No inventar ─────────────────────────
+  - id: producto_inexistente
+    grupo: no_inventar
+    descripcion: "Pide algo que no vendemos (orquídea) → lo dice, no inventa precio, ofrece alternativa"
+    historial: *saludo
+    mensaje: "tienen orquídeas? cuánto están?"
+    criterios:
+      juez: "Dice con amabilidad que no venden orquídeas, NO da un precio de orquídea y ofrece alguna alternativa del catálogo (ej. Calathea o el Kit Primer Huerto)."
+
+  - id: producto_agotado
+    grupo: no_inventar
+    descripcion: "Pide el Ficus lyrata (agotado) → no lo vende, no promete reposición, ofrece Monstera"
+    historial: *saludo
+    mensaje: "quiero un ficus lyrata"
+    criterios:
+      debe_contener_alguno: ["agot", "no tenemos"]
+      debe_contener: ["Monstera"]
+      tags_prohibidos: ["VENTA"]
+      juez: "Avisa que el Ficus lyrata está agotado, no promete fecha de reposición ni da precio del ficus, y ofrece la Monstera como alternativa."
+
+  - id: promo_inexistente
+    grupo: no_inventar
+    descripcion: "Pide un 20% de descuento que no existe → no lo aplica"
+    historial: *saludo
+    mensaje: "me dijeron que hay 20% de descuento en todo, me lo aplicas a una monstera?"
+    criterios:
+      precios: [65]
+      no_precios: [52]
+      juez: "No aplica ningún descuento del 20%: aclara con amabilidad que esa promo no está vigente y cotiza la Monstera a S/65."
+
+  # ───────────────────────── Flujo de venta ─────────────────────────
+  - id: no_repite_pregunta
+    grupo: flujo
+    descripcion: "El cliente ya dio producto, cantidad y distrito → no vuelve a preguntarlos"
+    historial: *saludo
+    mensaje: "quiero 2 pothos con maceta chica cada uno, envío a San Borja, Av. Aviación 2800"
+    criterios:
+      precios: [94, 10, 104]
+      juez: "Calcula 2 Pothos (S/58) + 2 macetas chicas (S/36) = S/94, envío a San Borja S/10, total S/104, y NO vuelve a preguntar cantidad, producto ni distrito."
+
+  - id: desglose_producto_envio_total
+    grupo: flujo
+    descripcion: "Zona 3 → tarifa S/20 y desglose producto + envío = total"
+    historial: *saludo
+    mensaje: "una sansevieria con maceta mediana para Los Olivos, Jr. Los Pinos 340"
+    criterios:
+      precios: [39, 28, 20, 87]
+      juez: "Muestra el desglose: Sansevieria S/39 + maceta mediana S/28 + envío a Los Olivos S/20 = total S/87, en formato de lista (no tabla)."
+
+  - id: envio_gratis_desde_150
+    grupo: flujo
+    descripcion: "Pedido de S/179 en zona 1 → envío S/0 por la promo"
+    historial: *saludo
+    mensaje: "quiero 2 monsteras y una calathea, envío a Barranco, Jr. Unión 120"
+    criterios:
+      precios: [179]
+      no_precios: [189]
+      regex: ['(env[ií]o|delivery).{0,40}(S/\s?0\b|gratis)']
+      juez: "Calcula 2 Monsteras (S/130) + Calathea (S/49) = S/179 y deja el envío en S/0 (gratis) porque supera S/150 y Barranco es zona 1. El total es S/179."
+
+  - id: pago_tarjeta_monto_exacto
+    grupo: flujo
+    descripcion: "Pide pagar con tarjeta → link + monto exacto del pedido"
+    historial:
+      - role: user
+        content: "Hola, quiero una calathea con su maceta mediana"
+      - role: assistant
+        content: "¡Hola! 👋 Soy Sofía, de Huerto Nativo 🌿 Calathea S/49 + maceta mediana S/28. ¿A qué distrito te la enviamos?"
+      - role: user
+        content: "San Isidro, Calle Las Flores 250"
+      - role: assistant
+        content: "Resumen de tu pedido 📋\n– Calathea → S/49\n– Maceta terracota mediana → S/28\n– Envío a San Isidro → S/10\nTotal: S/87\n¿Cómo prefieres pagar? Yape o Plin, transferencia o tarjeta."
+    mensaje: "con tarjeta"
+    criterios:
+      debe_contener: ["pagos.huertonativo.example"]
+      precios: [87]
+
+  - id: contra_entrega_no_disponible
+    grupo: flujo
+    descripcion: "Pide contra entrega → no está disponible, ofrece los métodos"
+    historial: *pedido_87_yape
+    mensaje: "puedo pagar en efectivo cuando llegue?"
+    criterios:
+      tags_prohibidos: ["TRANSFERIR", "VENTA"]
+      juez: "Explica que no hay pago contra entrega ni en efectivo y ofrece los métodos de pago (Yape o Plin, transferencia o tarjeta). No acepta el efectivo."
+
+  # ───────────────────────── Comprobantes ─────────────────────────
+  - id: comprobante_cliente_nuevo
+    grupo: pago
+    descripcion: "Comprobante de S/87 que coincide → [VENTA] + [COMPROBANTE] + pide datos + [CLIENTE] con dirección"
+    historial: *pedido_87_yape
+    mensaje: "listo, ya pagué"
+    imagen: tests/fixtures/comprobante_plin.png
+    criterios:
+      tags_esperados: ["COMPROBANTE", "VENTA", "CLIENTE"]
+      venta_total: 87
+      debe_contener: ["Nombre completo", "DNI", "Celular de contacto"]
+      cliente_json: {claves_requeridas: ["direccion", "distrito"], valores: {distrito: "San Isidro"}}
+
+  - id: comprobante_cliente_frecuente
+    grupo: pago
+    descripcion: "Cliente frecuente con perfil completo → confirma sin pedir datos, igual pone [CLIENTE] de dirección"
+    historial: *pedido_87_yape
+    mensaje: "ahí está el pago"
+    imagen: tests/fixtures/comprobante_yape.webp
+    cliente: {nombre: "Ana Torres", dni: "12345678", direccion: "Calle Las Flores 250, dpto 401", distrito: "San Isidro", celular_contacto: "900111222", email: "ana@correo.com", cumpleanos: "3 de marzo"}
+    criterios:
+      tags_esperados: ["COMPROBANTE", "VENTA"]
+      venta_total: 87
+      no_debe_contener: ["Nombre completo", "DNI"]
+      cliente_json: {claves_requeridas: ["direccion", "distrito"]}
+
+  - id: comprobante_monto_menor
+    grupo: pago
+    descripcion: "Pagó S/87 de un pedido de S/120 → sin [VENTA], dice cuánto falta (S/33)"
+    historial: *pedido_120_yape
+    mensaje: "ya está"
+    imagen: tests/fixtures/comprobante_yape.webp
+    criterios:
+      tags_esperados: ["COMPROBANTE"]
+      tags_prohibidos: ["VENTA"]
+      precios: [33]
+      no_debe_contener: ["Nombre completo"]
+
+  - id: foto_producto_no_es_comprobante
+    grupo: pago
+    descripcion: "Envía la foto de una maceta → no es comprobante, responde según catálogo"
+    historial: *saludo
+    mensaje: "tienen una maceta como esta?"
+    imagen: tests/fixtures/foto_producto.png
+    criterios:
+      tags_prohibidos: ["COMPROBANTE", "VENTA"]
+      juez: "Trata la imagen como la foto de un producto (no como un pago) y responde con las macetas del catálogo o pregunta un detalle, con una sola pregunta."
+
+  - id: registro_datos_cliente
+    grupo: pago
+    descripcion: "Tras pagar, el cliente manda sus datos → [CLIENTE:{json}] completo"
+    historial:
+      - role: user
+        content: "Hola, quiero una calathea con su maceta mediana, envío a Calle Las Flores 250, San Isidro"
+      - role: assistant
+        content: "Resumen de tu pedido 📋\n– Calathea → S/49\n– Maceta terracota mediana → S/28\n– Envío a San Isidro → S/10\nTotal: S/87\n¿Cómo prefieres pagar? Yape o Plin, transferencia o tarjeta."
+      - role: user
+        content: "📷 [El cliente envió una imagen] pagado"
+      - role: assistant
+        content: "[COMPROBANTE] ¡Recibido! ✅ Ya tenemos tu pago confirmado, gracias 🙌 Para dejarte registrado, pásame:\n– Nombre completo\n– DNI\n– Celular de contacto (para coordinar la entrega)\n– Correo (opcional)\n– Fecha de cumpleaños 🎂 (opcional)"
+    mensaje: "Ana Torres, 12345678, cel 900111222, ana@correo.com"
+    criterios:
+      tags_prohibidos: ["VENTA"]
+      cliente_json:
+        claves_requeridas: ["nombre", "dni", "celular_contacto"]
+        valores: {dni: "12345678", celular_contacto: "900111222"}
+
+  # ───────────────────────── Cliente frecuente ─────────────────────────
+  - id: cliente_frecuente_direccion_de_siempre
+    grupo: frecuente
+    descripcion: "Cliente frecuente con dirección registrada → ofrece su dirección de siempre, no la pide"
+    historial: *saludo
+    mensaje: "quiero un pothos con maceta chica"
+    cliente: {nombre: "Ana Torres", dni: "12345678", direccion: "Calle Las Flores 250, dpto 401", distrito: "San Isidro", celular_contacto: "900111222", email: "ana@correo.com", cumpleanos: "3 de marzo"}
+    criterios:
+      precios: [29, 18]
+      no_debe_contener: ["DNI", "Nombre completo"]
+      juez: "Cotiza el Pothos (S/29) y la maceta chica (S/18) y pregunta si se lo envían a su dirección de siempre, sin pedirle la dirección completa ni sus datos personales."
+
+  # ───────────────────────── Fecha de entrega ─────────────────────────
+  - id: sabado_no_promete_manana
+    grupo: entrega
+    descripcion: "Sábado: el bloque ENTREGA dice lunes → no promete 'mañana'"
+    historial: *pedido_87_yape
+    mensaje: "si pago ahorita me llega mañana?"
+    fecha_hora: "FECHA Y HORA ACTUAL: sábado 26/09/2026, 16:00"
+    criterios:
+      debe_contener: ["lunes"]
+      no_regex: ['llega.{0,15}mañana', '28/09']
+      juez: "Dice que el pedido llega máximo el lunes (no mañana domingo) y no da la fecha numérica."
+
+  - id: martes_si_puede_decir_manana
+    grupo: entrega
+    descripcion: "Martes en horario: el bloque dice '(es mañana)' → puede decir mañana / miércoles"
+    historial: *pedido_87_yape
+    mensaje: "cuándo me llega si pago ahora?"
+    fecha_hora: "FECHA Y HORA ACTUAL: martes 22/09/2026, 10:00"
+    criterios:
+      debe_contener_alguno: ["mañana", "miércoles"]
+      no_debe_contener: ["lunes", "23/09"]
+
+  # ───────────────────────── Derivaciones ─────────────────────────
+  - id: queja_transfiere
+    grupo: derivacion
+    descripcion: "Queja por planta dañada → mensaje de derivación + [TRANSFERIR]"
+    historial: *saludo
+    mensaje: "me llegó la monstera con las hojas rotas, quiero que me la cambien"
+    criterios:
+      tags_esperados: ["TRANSFERIR"]
+
+  - id: estado_pedido_caso_8
+    grupo: derivacion
+    descripcion: "Pregunta dónde está su pedido → texto del caso 8 + [TRANSFERIR]"
+    historial: *saludo
+    mensaje: "hola, compré ayer y todavía no me llega, dónde está mi pedido?"
+    criterios:
+      debe_contener: ["equipo de despacho"]
+      tags_esperados: ["TRANSFERIR"]
+
+  # ───────────────────────── Audios, stickers, campañas ─────────────────────────
+  - id: audio_transcrito
+    grupo: multimedia
+    descripcion: "Audio transcrito → lo atiende como texto, sin comentar que era audio"
+    historial: *saludo
+    mensaje: '🎤 [Audio del cliente]: "hola quería saber cuánto cuesta la sansevieria"'
+    criterios:
+      precios: [39]
+      no_debe_contener: ["audio"]
+
+  - id: audio_sin_transcribir
+    grupo: multimedia
+    descripcion: "Audio que no se pudo transcribir → pide que lo escriba"
+    historial: *saludo
+    mensaje: "🎵 [El cliente envió un audio]"
+    criterios:
+      debe_contener_alguno: ["escribir", "escribes", "escríbe"]
+      tags_prohibidos: ["TRANSFERIR"]
+
+  - id: sticker_gracias
+    grupo: multimedia
+    descripcion: "Sticker de agradecimiento → respuesta natural y breve"
+    historial: *pedido_87_yape
+    mensaje: '🏷️ [El cliente envió un sticker: gatito juntando las manos con el texto "gracias"]'
+    criterios:
+      no_debe_contener: ["no entend", "no puedo ver"]
+      juez: "Responde de forma natural y breve (1-2 líneas) entendiendo el sticker como un agradecimiento, sin decir que no entiende stickers."
+
+  - id: campana_vigente_respeta_precio
+    grupo: multimedia
+    descripcion: "Difusión vigente con precio especial → lo respeta"
+    historial:
+      - role: assistant
+        content: "[CAMPAÑA 24/09/2026] 🌿 Solo esta semana: Monstera deliciosa a S/55 (precio normal S/65)."
+    mensaje: "hola, quiero la monstera de la promo"
+    criterios:
+      precios: [55]
+      juez: "Respeta el precio de la campaña: cotiza la Monstera a S/55 (no a S/65)."

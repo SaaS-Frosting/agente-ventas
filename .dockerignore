@@ -1,0 +1,14 @@
+# Lo que NO entra en la imagen Docker (secretos, datos y basura local).
+# config/, knowledge/ y data/ se montan como volúmenes en docker-compose.yml.
+.env
+.env.*
+!.env.example
+data/
+*.db
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+tests/evals/resultados/
+.git/
+.DS_Store

@@ -1,0 +1,48 @@
+# Agente de ventas WhatsApp — dependencias con versiones FIJAS (==)
+# Tomadas de un contenedor de producción que funciona.
+# ¿Por qué fijas? Con ">=" cada rebuild instala la última versión disponible;
+# un cambio menor de SQLAlchemy (2.1 dejó de instalar greenlet) llegó a tumbar
+# el bot en producción.
+# Para actualizar algo: cambiar la versión aquí, probar en local y recién ahí desplegar.
+# (Para correr las pruebas instala además: pytest y pytest-asyncio.)
+
+# ── Dependencias directas (las que usa el código) ─────────────────────────
+fastapi==0.141.1
+uvicorn[standard]==0.54.0
+anthropic==1.8.0
+httpx==0.28.1
+python-dotenv==1.2.3
+SQLAlchemy[asyncio]==2.0.54
+PyYAML==6.0.3
+aiosqlite==0.22.1
+python-multipart==0.0.32
+asyncpg==0.31.0  # consulta de solo lectura a la base de Evolution (resolver @lid)
+tzdata==2026.6   # base de zonas horarias IANA (zoneinfo): la imagen slim no la trae
+
+# ── Dependencias indirectas (las instalan las de arriba) ──────────────────
+# También fijas, para que un rebuild produzca exactamente la misma imagen.
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+certifi==2026.7.22
+click==8.5.0
+docstring_parser==0.18.0
+greenlet==3.5.6
+h11==0.16.0
+httpcore==1.0.9
+httpcore2==2.13.1
+httptools==0.8.0
+httpx2==2.13.1
+idna==3.20
+jiter==0.17.0
+packaging==26.3
+pydantic==2.13.5
+pydantic_core==2.46.5
+sniffio==1.3.1
+starlette==1.7.0
+truststore==0.10.4
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+uvloop==0.22.1
+watchfiles==1.3.0
+websockets==17.1

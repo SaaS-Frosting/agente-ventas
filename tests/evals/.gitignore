@@ -1,0 +1,3 @@
+# Resultados con fecha que genera cada corrida (no se versionan).
+# Si quieres guardar una línea base, cópiala con un nombre a mano (ej. resultados/v1_linea_base.json).
+resultados/*_20[0-9][0-9][0-9][0-9][0-9][0-9]_*.json
